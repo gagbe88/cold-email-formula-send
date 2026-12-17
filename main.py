@@ -39,17 +39,19 @@ CANDIDATES = [
             "Worth 10 minutes, [First name]?",
         ],
         "opener": (
-            "I saw [specific detail, like a recent post or a new role] and one thing came to mind. "
-            "[Product] helps [Team type] [Outcome] without [Common cost]."
+            "I saw [specific detail, like a new post or a new hire], so this may land at the right time. "
+            "[Pain] usually costs [Team type] [Common cost]."
+        ),
+        "proof": (
+            "[Peer type] used [Product] to [Outcome] in [Timeframe] and kept the same team size."
         ),
         "ask": "Would a 10 minute call on [Day] work?",
         "follow": (
-            "Hi [First name], floating this back up. If a call is a lot right now, "
-            "I can send a one page example instead. Just reply yes and it is yours."
+            "Hi [First name], one example: [Peer type] went from [Before] to [After] in [Timeframe]. "
+            "Worth 10 minutes? If not, reply no and I will close the file."
         ),
         "guide": (
-            "Fill note: keep [Pain], [Outcome] and [Common cost] to five words, "
-            "and name one real detail in the opener."
+            "Fill note: keep brackets to five words and name one real detail."
         ),
     },
     {
@@ -63,6 +65,9 @@ CANDIDATES = [
         "opener": (
             "Quick question: how is [Company] handling [Pain] today? "
             "I ask because [Product] gives [Team type] [Outcome] in [Timeframe], without [Common cost]."
+        ),
+        "proof": (
+            "[Peer type] asked the same question, then used [Product] to [Outcome] in [Timeframe]."
         ),
         "ask": "Open to a 10 minute call on [Day] to see if it fits?",
         "follow": (
@@ -78,10 +83,14 @@ CANDIDATES = [
             "[First name], quick one",
             "For [Company]: [Product]",
             "About [Pain]",
+            "[Pain] at [Company]?",
         ],
         "opener": (
-            "[Company] looks like it is [specific observation about the business]. "
+            "I noticed [Company] is [specific observation about the business]. "
             "[Product] helps [Team type] [Outcome] without [Common cost]."
+        ),
+        "proof": (
+            "[Peer type] did the same thing with [Product] and [Outcome] in [Timeframe]."
         ),
         "ask": "Can I send a two minute example on [Day]?",
         "follow": (
@@ -99,13 +108,16 @@ CANDIDATES = [
             "One page on [Pain]",
         ],
         "opener": (
-            "A [Peer type] team close to [Company] used [Product] to [Outcome] in [Timeframe], "
-            "without [Common cost]. The same setup would fit [Team type] at [Company]."
+            "I saw [specific detail, like a new post or a new hire]. A [Peer type] team with the same "
+            "setup used [Product] to [Outcome] in [Timeframe], without [Common cost]."
+        ),
+        "proof": (
+            "The same setup would fit [Team type] at [Company]."
         ),
         "ask": "Want the one page example on [Day]?",
         "follow": (
-            "Hi [First name], sending this once more in case it got buried. "
-            "Say yes and the one page example is with you the same day, say no and I will stop."
+            "Hi [First name], one more note. Say yes and the example is with you today, "
+            "say no and I will stop."
         ),
         "guide": "Fill note: [Peer type] should be a company shape the reader recognises, and keep the example to one page.",
     },
@@ -119,7 +131,10 @@ CANDIDATES = [
         ],
         "opener": (
             "With [Upcoming event] coming up, [Company] may be looking at [Pain] again. "
-            "[Product] helps [Team type] [Outcome] without [Common cost], and it is quicker to set up than [Alternative]."
+            "[Product] gets [Team type] to [Outcome] faster than [Alternative]."
+        ),
+        "proof": (
+            "[Peer type] set this up before their own [Upcoming event] and [Outcome] in [Timeframe]."
         ),
         "ask": "Is a 10 minute call on [Day] useful?",
         "follow": (
@@ -137,13 +152,16 @@ CANDIDATES = [
             "Following up on [Mutual contact]",
         ],
         "opener": (
-            "[Mutual contact] thought [Pain] was on your plate at [Company], so I am writing. "
+            "[Mutual contact] thought [Pain] was on your plate at [Company]. "
             "[Product] helps [Team type] [Outcome] without [Common cost]."
+        ),
+        "proof": (
+            "[Peer type] did the same after [Mutual contact] introduced us, and [Outcome] in [Timeframe]."
         ),
         "ask": "Would a short call on [Day] be the easiest next step?",
         "follow": (
-            "Hi [First name], following up once. If [Mutual contact] was wrong about [Pain], "
-            "just say so and I will leave you alone. Otherwise, name a day that suits you."
+            "Hi [First name], one follow up. If [Mutual contact] was wrong about [Pain], "
+            "say so and I will stop. Otherwise, name a day that suits you."
         ),
         "guide": "Fill note: only send this one when a real [Mutual contact] agreed to be named.",
     },
@@ -162,6 +180,8 @@ def render(spec):
         "\n"
         "{opener}\n"
         "\n"
+        "{proof}\n"
+        "\n"
         "{ask}\n"
         "\n"
         "Thanks,\n"
@@ -171,10 +191,17 @@ def render(spec):
         "{follow}\n"
         "\n"
         "{guide}\n"
-        "Placeholder key: [Pain] is the problem they already know. [Outcome] is the result they want. "
-        "[Common cost] is what they expect it to take, like time, budget or headcount. "
-        "[Team type] is the role that owns the problem.\n"
-    ).format(subjects=subjects, opener=spec["opener"], ask=spec["ask"], follow=spec["follow"], guide=spec["guide"])
+        "Key: [Pain] is the problem they know. [Outcome] is the result they want. "
+        "[Common cost] is what they think it takes, like time or budget. "
+        "[Team type] is who owns the problem.\n"
+    ).format(
+        subjects=subjects,
+        opener=spec["opener"],
+        proof=spec["proof"],
+        ask=spec["ask"],
+        follow=spec["follow"],
+        guide=spec["guide"],
+    )
 
 
 def check(text, spec):
@@ -208,8 +235,11 @@ def check(text, spec):
     score += 8.0 if 4 <= len(spec["subjects"]) <= 5 else 2.0
     longest_subject = max(len(line) for line in spec["subjects"])
     score += 12.0 if longest_subject <= 40 else 4.0
-    body_words = len(re.findall(r"\S+", spec["opener"] + " " + spec["ask"]))
-    score += max(0.0, 12.0 - abs(body_words - 42) * 0.6)
+    body = spec["opener"] + " " + spec["proof"] + " " + spec["ask"]
+    score += 8.0 if body.count("?") == 1 else 0.0
+    body_words = len(re.findall(r"\S+", body))
+    # A cold email body reads well anywhere from 35 to 50 words; shorter is clipped, longer is skipped.
+    score += 12.0 if 35 <= body_words <= 50 else max(0.0, 12.0 - abs(body_words - 42) * 0.6)
     follow_words = len(re.findall(r"\S+", spec["follow"]))
     score += 8.0 if follow_words <= 32 else 3.0
     if "Fill note" in text:
